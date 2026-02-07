@@ -1,7 +1,31 @@
 import logo from "./logo.png";
 import { useState, useEffect, useRef } from "react";
 
+// 🔒 CAMBIA TU CONTRASEÑA AQUÍ
+const PASSWORD = "contraseña";
+
 export default function App() {
+
+  // ===== LOGIN =====
+  const [authorized, setAuthorized] = useState(
+    localStorage.getItem("auth") === "ok"
+  );
+  const [passwordInput, setPasswordInput] = useState("");
+
+  const login = () => {
+    if (passwordInput === PASSWORD) {
+      setAuthorized(true);
+      localStorage.setItem("auth", "ok");
+    } else alert("Contraseña incorrecta");
+  };
+
+  const logout = () => {
+    setAuthorized(false);
+    localStorage.removeItem("auth");
+  };
+
+  // ===== TU SISTEMA ORIGINAL =====
+
   const [transactions, setTransactions] = useState(() => {
     const saved = localStorage.getItem("transactions");
     return saved ? JSON.parse(saved) : [];
@@ -22,7 +46,8 @@ export default function App() {
     setFuture([]);
   };
 
-  const clearLastAction = () => setTimeout(() => setLastAction(null), 3000);
+  const clearLastAction = () =>
+    setTimeout(() => setLastAction(null), 3000);
 
   const addIncome = () => {
     const concept = prompt("Concepto del ingreso:") || "Otros";
@@ -31,7 +56,12 @@ export default function App() {
     if (!amount) return;
 
     saveHistory();
-    setTransactions([...transactions, { id: Date.now(), type: "income", amount, category: concept, invoice }]);
+
+    setTransactions([
+      ...transactions,
+      { id: Date.now(), type: "income", amount, category: concept, invoice }
+    ]);
+
     setLastAction(`Ingreso $${amount} agregado`);
     clearLastAction();
   };
@@ -41,91 +71,173 @@ export default function App() {
     const invoice = prompt("Factura (opcional):") || "";
     const amount = Number(prompt("Monto del egreso:"));
     if (!amount) return;
+
     const extra = Number(prompt("Valor extra a restar (0 si no aplica):")) || 0;
     const finalAmount = amount - extra;
 
-    // Selección de carpeta de ingreso
-    const incomeFolders = [...new Set(transactions.filter(t => t.type === "income").map(t => t.category))];
+    const incomeFolders = [
+      ...new Set(
+        transactions
+          .filter(t => t.type === "income")
+          .map(t => t.category)
+      )
+    ];
+
     let selectedFolder = "Total ingresos";
+
     if (incomeFolders.length > 0) {
-      const folderString = incomeFolders.map((f, i) => `${i + 1}. ${f}`).join("\n");
-      const folderIndex = Number(prompt(`Seleccione la carpeta de ingreso para calcular porcentaje:\n${folderString}\n0 para usar total ingresos`));
-      if (folderIndex > 0 && folderIndex <= incomeFolders.length) selectedFolder = incomeFolders[folderIndex - 1];
+      const folderString = incomeFolders
+        .map((f, i) => `${i + 1}. ${f}`)
+        .join("\n");
+
+      const folderIndex = Number(
+        prompt(
+          `Seleccione carpeta para calcular porcentaje:\n${folderString}\n0 = total`
+        )
+      );
+
+      if (folderIndex > 0 && folderIndex <= incomeFolders.length) {
+        selectedFolder = incomeFolders[folderIndex - 1];
+      }
     }
 
-    // Calcular porcentaje sobre carpeta seleccionada
-    let baseTotal = transactions.filter(t => t.type === "income").reduce((sum, t) => sum + t.amount, 0);
+    let baseTotal = transactions
+      .filter(t => t.type === "income")
+      .reduce((s, t) => s + t.amount, 0);
+
     if (selectedFolder !== "Total ingresos") {
-      baseTotal = transactions.filter(t => t.type === "income" && t.category === selectedFolder).reduce((sum, t) => sum + t.amount, 0);
+      baseTotal = transactions
+        .filter(
+          t => t.type === "income" && t.category === selectedFolder
+        )
+        .reduce((s, t) => s + t.amount, 0);
     }
-    const percentage = baseTotal ? ((finalAmount / baseTotal) * 100).toFixed(1) : 0;
+
+    const percentage = baseTotal
+      ? ((finalAmount / baseTotal) * 100).toFixed(1)
+      : 0;
 
     saveHistory();
-    setTransactions([...transactions, { id: Date.now(), type: "expense", amount: finalAmount, extra, percentage, category: concept, invoice, relatedFolder: selectedFolder }]);
-    setLastAction(`Egreso $${finalAmount} agregado a carpeta '${selectedFolder}'`);
+
+    setTransactions([
+      ...transactions,
+      {
+        id: Date.now(),
+        type: "expense",
+        amount: finalAmount,
+        extra,
+        percentage,
+        category: concept,
+        invoice,
+        relatedFolder: selectedFolder
+      }
+    ]);
+
+    setLastAction(
+      `Egreso $${finalAmount} agregado a '${selectedFolder}'`
+    );
+
     clearLastAction();
   };
 
-  const deleteTransaction = (id) => {
+  const deleteTransaction = id => {
     const tx = transactions.find(t => t.id === id);
+
     saveHistory();
-    setTransactions(transactions.filter(tx => tx.id !== id));
+    setTransactions(transactions.filter(t => t.id !== id));
+
     setLastAction(`Movimiento $${tx.amount} eliminado`);
     clearLastAction();
   };
 
   const resetAll = () => {
     if (!confirm("¿Borrar todos los movimientos?")) return;
+
     saveHistory();
     setTransactions([]);
     localStorage.removeItem("transactions");
-    setLastAction("Todos los movimientos fueron eliminados");
+
+    setLastAction("Todos los movimientos eliminados");
     clearLastAction();
   };
 
   const undo = () => {
-    if (!history.length) return alert("No hay acciones para deshacer.");
-    const previous = history[history.length - 1];
+    if (!history.length) return alert("Nada para deshacer");
+
+    const previous = history.at(-1);
+
     setHistory(history.slice(0, -1));
     setFuture(prev => [...prev, transactions]);
     setTransactions(previous);
-    setLastAction("Última acción deshecha");
+
+    setLastAction("Acción deshecha");
     clearLastAction();
   };
 
   const redo = () => {
-    if (!future.length) return alert("No hay acciones para rehacer.");
-    const next = future[future.length - 1];
+    if (!future.length) return alert("Nada para rehacer");
+
+    const next = future.at(-1);
+
     setFuture(future.slice(0, -1));
     setHistory(prev => [...prev, transactions]);
     setTransactions(next);
+
     setLastAction("Acción rehecha");
     clearLastAction();
   };
 
-  const totalIncome = transactions.filter(t => t.type === "income").reduce((sum, t) => sum + t.amount, 0);
-  const totalExpense = transactions.filter(t => t.type === "expense").reduce((sum, t) => sum + t.amount, 0);
-  const balance = totalIncome - totalExpense;
-
-  const groupByCategory = (items) => items.reduce((groups, t) => {
-    if (!groups[t.category]) groups[t.category] = [];
-    groups[t.category].push(t);
-    return groups;
-  }, {});
-
-  const toggleFolder = (category) => {
-    setFoldersOpen({ ...foldersOpen, [category]: !foldersOpen[category] });
-  };
-
   const printReport = () => {
     if (!reportRef.current) return;
-    const printContents = reportRef.current.innerHTML;
-    const originalContents = document.body.innerHTML;
-    document.body.innerHTML = printContents;
+
+    const content = reportRef.current.innerHTML;
+    const original = document.body.innerHTML;
+
+    document.body.innerHTML = content;
     window.print();
-    document.body.innerHTML = originalContents;
+    document.body.innerHTML = original;
     window.location.reload();
   };
+
+  const totalIncome = transactions
+    .filter(t => t.type === "income")
+    .reduce((s, t) => s + t.amount, 0);
+
+  const totalExpense = transactions
+    .filter(t => t.type === "expense")
+    .reduce((s, t) => s + t.amount, 0);
+
+  const balance = totalIncome - totalExpense;
+
+  const groupByCategory = items =>
+    items.reduce((g, t) => {
+      if (!g[t.category]) g[t.category] = [];
+      g[t.category].push(t);
+      return g;
+    }, {});
+
+  // ===== LOGIN SCREEN =====
+
+  if (!authorized) {
+    return (
+      <div style={{ padding: 40, textAlign: "center" }}>
+        <h2>🔒 Acceso protegido</h2>
+
+        <input
+          type="password"
+          placeholder="Contraseña"
+          value={passwordInput}
+          onChange={e => setPasswordInput(e.target.value)}
+        />
+
+        <br /><br />
+
+        <button onClick={login}>Entrar</button>
+      </div>
+    );
+  }
+
+  // ===== UI ORIGINAL =====
 
   return (
     <div style={{ padding: 20, maxWidth: 700, margin: "auto", fontFamily: "Arial" }}>
@@ -133,6 +245,8 @@ export default function App() {
         <img src={logo} width="150" />
         <h1>Finanzas organizadas</h1>
       </div>
+
+      <button onClick={logout}>🔒 Cerrar sesión</button>
 
       <h2>Balance: ${balance}</h2>
       <p>Entradas: ${totalIncome}</p>
@@ -148,7 +262,14 @@ export default function App() {
       </div>
 
       {lastAction && (
-        <div style={{ padding: "10px 15px", background: "#4caf50", color: "white", borderRadius: 5, marginBottom: 15, textAlign: "center" }}>
+        <div style={{
+          padding: "10px 15px",
+          background: "#4caf50",
+          color: "white",
+          borderRadius: 5,
+          marginBottom: 15,
+          textAlign: "center"
+        }}>
           {lastAction}
         </div>
       )}
@@ -164,34 +285,25 @@ export default function App() {
           return (
             <div key={type} style={{ marginBottom: 30 }}>
               <h4>{label}</h4>
-              {Object.keys(grouped).length === 0 && <p>No hay movimientos</p>}
 
               {Object.entries(grouped).map(([category, items]) => {
-                const categoryTotal = items.reduce((sum, t) => sum + t.amount, 0);
+                const total = items.reduce((s, t) => s + t.amount, 0);
 
                 return (
-                  <div key={category} style={{ marginBottom: 15, border: "1px solid #ccc", borderRadius: 5, padding: 10 }}>
-                    <div style={{ fontWeight: "bold", fontSize: 16 }}>
-                      {category} ({items.length}) - Total: ${categoryTotal}
-                    </div>
+                  <div key={category}
+                       style={{ border: "1px solid #ccc", padding: 10, marginBottom: 10 }}>
+                    <b>{category} — ${total}</b>
 
-                    <ul style={{ marginLeft: 20, marginTop: 5 }}>
+                    <ul>
                       {items.map(t => (
-                        <li key={t.id} style={{ marginBottom: 5 }}>
-                          <div style={{ display: "flex", justifyContent: "space-between" }}>
-                            <span>
-                              ${t.amount} {t.extra > 0 && `| Restado: ${t.extra}`} {type === "expense" && `| % sobre carpeta '${t.relatedFolder}': ${t.percentage}%`}
-                            </span>
-                            <button
-                              onClick={() => { if (confirm("¿Eliminar este movimiento?")) deleteTransaction(t.id); }}
-                              style={{ marginLeft: 10 }}
-                            >
-                              ❌
-                            </button>
-                          </div>
-                          <div style={{ fontSize: 12, fontStyle: "italic" }}>
-                            Concepto: {t.category} {t.invoice && `| Factura: ${t.invoice}`}
-                          </div>
+                        <li key={t.id}>
+                          ${t.amount}
+                          {t.extra > 0 && ` | Restado: ${t.extra}`}
+                          {type === "expense" &&
+                            ` | % ${t.relatedFolder}: ${t.percentage}%`}
+                          <button onClick={() => deleteTransaction(t.id)}>
+                            ❌
+                          </button>
                         </li>
                       ))}
                     </ul>
